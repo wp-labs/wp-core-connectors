@@ -11,7 +11,7 @@
 
 - global source/sink factory registries
 - builtin connector definitions for configuration discovery
-- sink runtime implementations for file, Arrow IPC, syslog, TCP, and test utilities
+- sink runtime implementations for file, Arrow IPC, syslog, TCP, UDP, and test utilities
 - startup helpers for initializing and logging registered connector kinds
 
 ## What This Crate Contains
@@ -44,6 +44,7 @@ Builtin sink definitions:
 - `file`
 - `syslog`
 - `tcp`
+- `udp`
 - `test_rescue`
 
 Builtin source definitions:
@@ -165,6 +166,7 @@ The `src/sinks/` module currently includes:
 - `file` for formatted text output (`json`, `csv`, `show`, `kv`, `raw`, `proto-text`)
 - `syslog` for RFC3164-style UDP/TCP syslog emission
 - `tcp` for raw line-framed or length-framed TCP output
+- `udp` for raw datagram-per-message UDP output
 
 Supporting transport and protocol helpers live in:
 
@@ -215,6 +217,7 @@ use wp_core_connectors::sinks::blackhole_factory::BlackHoleFactory;
 use wp_core_connectors::sinks::file_factory::FileFactory;
 use wp_core_connectors::sinks::syslog::SyslogFactory;
 use wp_core_connectors::sinks::tcp::TcpFactory;
+use wp_core_connectors::sinks::udp::UdpFactory;
 use wp_core_connectors::startup;
 
 fn register_sinks() {
@@ -225,6 +228,7 @@ fn register_sinks() {
     registry::register_sink_factory(FileFactory);
     registry::register_sink_factory(SyslogFactory);
     registry::register_sink_factory(TcpFactory);
+    registry::register_sink_factory(UdpFactory);
 }
 
 fn register_sources() {}

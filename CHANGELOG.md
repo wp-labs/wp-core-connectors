@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **UDP sink**：从 `wp-connectors` 迁入纯 UDP 输出（`kind = "udp"` / builtin `udp_sink`）。配置 `addr`（必填）、`port`（默认 514）、`send_buffer_size`（默认 65536）；每条消息一个 datagram，无 framing / TLS / 重连。调用方需自行 `register_sink_factory(UdpFactory)`。
+
 ## [0.12.0] - 2026-11-26
 
 ### Added
