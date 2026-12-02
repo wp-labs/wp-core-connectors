@@ -17,6 +17,9 @@ mod nodelay;
 mod os;
 mod probe;
 
+/// UDP 发送缓冲区默认值（保持 syslog UDP sink 的历史行为）。
+const UDP_DEFAULT_SEND_BUFFER: usize = 4 * 1024 * 1024;
+
 /// 统一的网络写入器（UDP/TCP/TLS）
 pub enum Transport {
     Udp(UdpSocket),
@@ -65,13 +68,27 @@ pub struct NetWriter {
 impl NetWriter {
     /// 建立 UDP 连接（复用 syslog sink 的缓冲设置与本地绑定策略）
     pub async fn connect_udp(addr: &str) -> anyhow::Result<Self> {
+        Self::connect_udp_with(addr, None).await
+    }
+
+    /// 建立 UDP 连接，可指定发送缓冲区大小。
+    ///
+    /// `send_buffer_size` 为 `None` 时使用 [`UDP_DEFAULT_SEND_BUFFER`]。缓冲区只是
+    /// 性能调优，平台不接受该值时只告警，不影响报文发送（部分平台拒绝 0 或超上限）。
+    pub async fn connect_udp_with(
+        addr: &str,
+        send_buffer_size: Option<usize>,
+    ) -> anyhow::Result<Self> {
         let target: SocketAddr = addr.parse()?;
         let domain = match target {
             SocketAddr::V4(_) => Domain::IPV4,
             SocketAddr::V6(_) => Domain::IPV6,
         };
         let sock = Socket::new(domain, Type::DGRAM, Some(Protocol::UDP))?;
-        let _ = sock.set_send_buffer_size(4 * 1024 * 1024);
+        let buf_size = send_buffer_size.unwrap_or(UDP_DEFAULT_SEND_BUFFER);
+        if let Err(e) = sock.set_send_buffer_size(buf_size) {
+            log::warn!("udp set send buffer failed: size={buf_size} err={e}");
+        }
         let local: SocketAddr = match target {
             SocketAddr::V4(_) => "0.0.0.0:0".parse()?,
             SocketAddr::V6(_) => "[::]:0".parse()?,
@@ -271,9 +288,12 @@ impl NetWriter {
         match &mut self.transport {
             Transport::Udp(sock) => {
                 // 数据报发送失败不代表 socket 失联（无连接语义，错误可能是瞬时的），不置 broken。
-                sock.send(bytes)
-                    .await
-                    .source_err(SinkReason::Sink, "udp send error")?;
+                // OS 原因写进 detail，否则运维只能看到「udp send error」，分不清不可达还是报文超长。
+                sock.send(bytes).await.map_err(|e| {
+                    SinkReason::Sink
+                        .to_err()
+                        .with_detail(format!("udp send error: {e}"))
+                })?;
                 self.sent_cnt = self.sent_cnt.saturating_add(1);
                 Ok(())
             }
@@ -638,6 +658,24 @@ mod tests {
         drop(writer);
         srv.await?;
         Ok(())
+    }
+
+    /// UDP 发送缓冲区只是调优项：平台不接受该值（0 / 超 i32 上限）时只告警，连接照样建立。
+    #[tokio::test]
+    async fn udp_connect_survives_unsupported_send_buffer() {
+        for buf in [Some(usize::MAX), Some(0), Some(65536), None] {
+            let writer = NetWriter::connect_udp_with("127.0.0.1:9", buf)
+                .await
+                .expect("udp connect must not fail on send buffer size");
+            assert!(
+                matches!(&writer.transport, Transport::Udp(_)),
+                "expected udp transport for buffer {buf:?}"
+            );
+        }
+
+        // 旧入口行为保持不变（syslog sink 在用）。
+        let writer = NetWriter::connect_udp("127.0.0.1:9").await.unwrap();
+        assert!(matches!(&writer.transport, Transport::Udp(_)));
     }
 }
 

@@ -184,6 +184,7 @@ pub fn builtin_sink_defs() -> Vec<ConnectorDef> {
         let mut params = ParamMap::new();
         params.insert("addr".into(), json!("127.0.0.1"));
         params.insert("port".into(), json!(514));
+        params.insert("fmt".into(), json!("raw"));
         params.insert("send_buffer_size".into(), json!(65536));
         defs.push(ConnectorDef {
             id: "udp_sink".into(),
@@ -192,6 +193,7 @@ pub fn builtin_sink_defs() -> Vec<ConnectorDef> {
             allow_override: vec![
                 "addr".into(),
                 "port".into(),
+                "fmt".into(),
                 "send_buffer_size".into(),
                 "protocol".into(),
             ],
@@ -485,7 +487,7 @@ mod tests {
     }
 
     #[test]
-    fn udp_sink_def_exposes_addr_port_and_send_buffer() {
+    fn udp_sink_def_exposes_addr_port_fmt_and_send_buffer() {
         let def = sink_def("udp_sink").expect("builtin udp sink def");
         assert_eq!(def.kind, "udp");
         assert_eq!(def.scope, ConnectorScope::Sink);
@@ -494,12 +496,16 @@ mod tests {
             Some(514)
         );
         assert_eq!(
+            def.default_params.get("fmt").and_then(|v| v.as_str()),
+            Some("raw")
+        );
+        assert_eq!(
             def.default_params
                 .get("send_buffer_size")
                 .and_then(|v| v.as_i64()),
             Some(65536)
         );
-        for key in ["addr", "port", "send_buffer_size", "protocol"] {
+        for key in ["addr", "port", "fmt", "send_buffer_size", "protocol"] {
             assert!(
                 def.allow_override.iter().any(|k| k == key),
                 "udp_sink should allow override of '{key}'"

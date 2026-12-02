@@ -5,11 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.13.0] - 2026-12-02
 
 ### Added
 
-- **UDP sink**：从 `wp-connectors` 迁入纯 UDP 输出（`kind = "udp"` / builtin `udp_sink`）。配置 `addr`（必填）、`port`（默认 514）、`send_buffer_size`（默认 65536）；每条消息一个 datagram，无 framing / TLS / 重连。调用方需自行 `register_sink_factory(UdpFactory)`。
+- **UDP sink**：从 `wp-connectors` 迁入纯 UDP 输出（`kind = "udp"` / builtin `udp_sink`），与 `tcp` 一样作为内建 sink 处理。配置 `addr`（必填，支持 IPv4/IPv6 字面量与域名）、`port`（默认 514）、`fmt`（默认 `raw`，可选 `json` / `csv` / `show` / `kv` / `proto` / `proto-text`）、`send_buffer_size`（默认 65536，合法范围 1..=64MiB）。每条消息一个独立 datagram，无 framing / TLS / 重连。`UdpFactory` 与 `TcpFactory` 一样需要调用方注册（wparse/wp-motor 的内建 factories 已包含）。
+- UDP sink 实现 `sink_records_with_meta()`：把 `oml_name` 作为 `wp_oml_name` 字段追加，与 `tcp` / `syslog` / `file` sink 行为一致。
+
+### Changed
+
+- UDP sink 复用 `NetWriter::connect_udp_with()`：按目标地址族选本地绑定地址（IPv4 `0.0.0.0` / IPv6 `[::]`），并记录 peer/local 便于排障；`send_buffer_size` 改为尽力而为设置，平台拒绝时告警而不是构建失败。
+- UDP 发送失败的错误文本带上 OS 原因（如 `udp send error: Message too long`），便于区分对端不可达与报文超长。
 
 ## [0.12.0] - 2026-11-26
 

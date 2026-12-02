@@ -166,7 +166,7 @@ The `src/sinks/` module currently includes:
 - `file` for formatted text output (`json`, `csv`, `show`, `kv`, `raw`, `proto-text`)
 - `syslog` for RFC3164-style UDP/TCP syslog emission
 - `tcp` for raw line-framed or length-framed TCP output
-- `udp` for raw datagram-per-message UDP output
+- `udp` for datagram-per-message UDP output (`fmt = raw` by default, or `json` / `csv` / `show` / `kv` / `proto-text`)
 
 Supporting transport and protocol helpers live in:
 
