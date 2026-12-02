@@ -6,3 +6,4 @@ pub mod file_factory;
 mod link_recovery;
 pub mod syslog;
 pub mod tcp;
+pub mod udp;

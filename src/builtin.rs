@@ -179,6 +179,27 @@ pub fn builtin_sink_defs() -> Vec<ConnectorDef> {
         });
     }
 
+    // udp
+    {
+        let mut params = ParamMap::new();
+        params.insert("addr".into(), json!("127.0.0.1"));
+        params.insert("port".into(), json!(514));
+        params.insert("send_buffer_size".into(), json!(65536));
+        defs.push(ConnectorDef {
+            id: "udp_sink".into(),
+            kind: "udp".into(),
+            scope: ConnectorScope::Sink,
+            allow_override: vec![
+                "addr".into(),
+                "port".into(),
+                "send_buffer_size".into(),
+                "protocol".into(),
+            ],
+            default_params: params,
+            origin: Some("builtin:udp_sink".into()),
+        });
+    }
+
     // tcp
     {
         let mut params = ParamMap::new();
@@ -461,5 +482,28 @@ mod tests {
                 .any(|k| k == "max_connection_age_secs"),
             "tcp_sink should allow override of 'max_connection_age_secs'"
         );
+    }
+
+    #[test]
+    fn udp_sink_def_exposes_addr_port_and_send_buffer() {
+        let def = sink_def("udp_sink").expect("builtin udp sink def");
+        assert_eq!(def.kind, "udp");
+        assert_eq!(def.scope, ConnectorScope::Sink);
+        assert_eq!(
+            def.default_params.get("port").and_then(|v| v.as_i64()),
+            Some(514)
+        );
+        assert_eq!(
+            def.default_params
+                .get("send_buffer_size")
+                .and_then(|v| v.as_i64()),
+            Some(65536)
+        );
+        for key in ["addr", "port", "send_buffer_size", "protocol"] {
+            assert!(
+                def.allow_override.iter().any(|k| k == key),
+                "udp_sink should allow override of '{key}'"
+            );
+        }
     }
 }
